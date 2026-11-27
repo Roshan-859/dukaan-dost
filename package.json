@@ -1,0 +1,10 @@
+{
+  "name": "dukaan-dost",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --env-file-if-exists=.env scripts/build.mjs",
+    "dev": "node --env-file-if-exists=.env scripts/dev.mjs"
+  }
+}

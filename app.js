@@ -4,7 +4,8 @@ let currentAction = "sale";
 const LANGUAGES = [
   ["as-IN", "অসমীয়া", "Assamese"], ["bn-IN", "বাংলা", "Bengali"], ["brx-IN", "बड़ो", "Bodo"], ["doi-IN", "डोगरी", "Dogri"], ["gu-IN", "ગુજરાતી", "Gujarati"], ["hi-IN", "हिन्दी", "Hindi"], ["kn-IN", "ಕನ್ನಡ", "Kannada"], ["ks-IN", "कॉशुर", "Kashmiri"], ["kok-IN", "कोंकणी", "Konkani"], ["mai-IN", "मैथिली", "Maithili"], ["ml-IN", "മലയാളം", "Malayalam"], ["mni-IN", "মেইতেই", "Manipuri"], ["mr-IN", "मराठी", "Marathi"], ["ne-IN", "नेपाली", "Nepali"], ["or-IN", "ଓଡ଼ିଆ", "Odia"], ["pa-IN", "ਪੰਜਾਬੀ", "Punjabi"], ["sa-IN", "संस्कृतम्", "Sanskrit"], ["sat-IN", "ᱥᱟᱱᱛᱟᱲᱤ", "Santali"], ["sd-IN", "سنڌي", "Sindhi"], ["ta-IN", "தமிழ்", "Tamil"], ["te-IN", "తెలుగు", "Telugu"], ["ur-IN", "اردو", "Urdu"], ["en-IN", "English", "English"]
 ];
-let language = localStorage.getItem("dukaan-dost-language") || "hi-IN";
+let language = localStorage.getItem("dukaan-dost-voice-language") || localStorage.getItem("dukaan-dost-language") || "hi-IN";
+let interfaceLanguage = localStorage.getItem("dukaan-dost-interface-language") || "en-IN";
 let recognition = null;
 let listenTarget = "main";
 const savedEntries = JSON.parse(localStorage.getItem("dukaan-dost-entries") || "[]");
@@ -13,40 +14,61 @@ const hasSupabaseConfig = Boolean(appConfig.supabaseUrl && appConfig.supabaseAno
 let supabaseClient = null;
 let userSession = null;
 let demoMode = false;
+let cloudEntries = [];
 const actionInfo = {
   sale: ["Record a sale", "Tell me what happened, or type it below.", "e.g. Ravi took two tea packets for ₹40 on udhaar", "↗"],
   stock: ["Update stock", "Tell me what came in or what is running low.", "e.g. Add 12 bottles of sunflower oil to stock", "▦"],
   credit: ["Customer udhaar", "Record a customer payment or credit purchase.", "e.g. Meena paid ₹200 towards her udhaar", "♙"],
+  customer_payment: ["Collect customer payment", "Record money received from a customer.", "e.g. Ravi paid ₹300 towards his balance", "₹"],
+  supplier_payment: ["Pay supplier", "Record a payment made to a supplier.", "e.g. Paid Sharma Wholesale ₹2,500 by UPI", "↙"],
+  expense: ["Add an expense", "Record a shop cost.", "e.g. Paid ₹800 for electricity", "−"],
   summary: ["Daily summary", "Ask Dost about how your shop is doing.", "e.g. How much did I sell today?", "◷"],
 };
+const actionTranslationKey = { sale: "sale", stock: "update", credit: "credit", customer_payment: "collect", supplier_payment: "supplier", expense: "expense", summary: "summary" };
+function translate(key) { return window.DUKAAN_UI?.[interfaceLanguage]?.[key] || window.DUKAAN_UI?.["en-IN"]?.[key] || key; }
+function applyTranslations() { document.querySelectorAll("[data-i18n]").forEach(node => { node.textContent = translate(node.dataset.i18n); }); }
+function inferAction(text) { const value = text.toLowerCase(); if (/expense|electricity|rent|delivery|kharcha|खर्च|செலவு|ఖర్చు/.test(value)) return "expense"; if (/supplier|wholesale|vendor|suppl[iy]|distributor/.test(value)) return "supplier_payment"; if (/paid|payment|received|collected|jama|भुगतान|पैसे मिले/.test(value)) return "customer_payment"; if (/udhaar|credit|उधार|बाकी/.test(value)) return "credit"; if (/stock|restock|delivery|add .*item|माल|स्टॉक/.test(value)) return "stock"; if (/summary|today.*sale|how much.*sold/.test(value)) return "summary"; return "sale"; }
 const toast = (message) => { const el = $("#toast"); el.textContent = message; el.classList.add("show"); clearTimeout(toast.timer); toast.timer = setTimeout(() => el.classList.remove("show"), 2600); };
 function speak(message) { if (!window.speechSynthesis) return; speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(message); utterance.lang = language; utterance.rate = .94; speechSynthesis.speak(utterance); }
 function openModal(action) {
   currentAction = actionInfo[action] ? action : "sale";
   const [title, help, placeholder, icon] = actionInfo[currentAction];
-  $("#modalTitle").textContent = title; $("#modalHelp").textContent = help; $("#entryInput").placeholder = placeholder; $("#entryInput").value = ""; $("#modalIcon").textContent = icon;
+  $("#modalTitle").textContent = translate(actionTranslationKey[currentAction]) || title; $("#modalHelp").textContent = help; $("#entryInput").placeholder = placeholder; $("#entryInput").value = ""; $("#modalIcon").textContent = icon;
   $("#reviewBox").hidden = true; $("#confirmButtons").hidden = true; $("#modalStatus").textContent = ""; $("#reviewEntry").closest(".modal-buttons").hidden = false;
   $("#modalBackdrop").hidden = false; setTimeout(() => $("#entryInput").focus(), 80);
 }
 function closeModal() { $("#modalBackdrop").hidden = true; if (recognition) { recognition.stop(); recognition = null; } }
 function parseAmount(text) { const m = text.match(/(?:₹|rs\.?\s?|rupees?\s*)([\d,]+)|([\d,]+)\s*(?:rupees?|rs\.?)/i); return m ? Number((m[1] || m[2]).replaceAll(",", "")) : 0; }
+function extractDetails(text) {
+  const quantityMatch = text.match(/\b(\d+(?:\.\d+)?)\s*(kg|g|packets?|bottles?|pieces?|pcs|litres?|liters?)?\b/i);
+  const paymentMatch = text.match(/\b(upi|cash|card|online|udhaar|credit)\b/i);
+  const partyMatch = text.match(/(?:from|to|paid by|paid|customer)\s+([\p{L}][\p{L} .'-]{1,30}?)(?=\s+(?:for|₹|rs\.?|rupees?|by|on)\b|[,.;]|$)/iu) || text.match(/^([\p{Lu}][\p{L}.'-]{1,24})\s+(?:paid|took|owes|gave|bought)\b/u);
+  return { amount: parseAmount(text), quantity: quantityMatch ? Number(quantityMatch[1]) : null, quantity_unit: quantityMatch?.[2] || null, counterparty: partyMatch?.[1]?.trim() || null, payment_status: /udhaar|credit/i.test(text) ? "credit" : paymentMatch ? paymentMatch[1].toLowerCase() : null };
+}
 function review() {
   const text = $("#entryInput").value.trim(); if (!text) { $("#modalStatus").textContent = "Please say or type an update first."; return; }
+  const details = extractDetails(text);
+  let prompt = "";
+  if (["sale", "credit", "customer_payment", "supplier_payment", "expense"].includes(currentAction) && !details.amount) prompt = language === "hi-IN" ? "कितनी राशि दर्ज करूँ?" : language === "ta-IN" ? "எவ்வளவு தொகையைப் பதிவு செய்ய வேண்டும்?" : language === "bn-IN" ? "কত টাকা লিখব?" : language === "te-IN" ? "ఎంత మొత్తాన్ని నమోదు చేయాలి?" : "What amount should I record?";
+  else if (["credit", "customer_payment"].includes(currentAction) && !details.counterparty) prompt = "Which customer is this for?";
+  else if (currentAction === "supplier_payment" && !details.counterparty) prompt = "Which supplier is this payment for?";
+  else if (currentAction === "stock" && !details.quantity) prompt = "What quantity should I add or remove?";
+  if (prompt) { $("#modalStatus").textContent = prompt; speak(prompt); return; }
   $("#modalStatus").textContent = ""; $("#reviewText").textContent = text; $("#reviewBox").hidden = false; $("#confirmButtons").hidden = false; $("#reviewEntry").closest(".modal-buttons").hidden = true;
   const confirmations = {"hi-IN":"मैंने यह सुना: {text}. क्या यह सही है?","ta-IN":"நான் கேட்டது: {text}. இது சரியா?","te-IN":"నేను విన్నది: {text}. ఇది సరైనదేనా?","kn-IN":"ನಾನು ಕೇಳಿದ್ದು: {text}. ಇದು ಸರಿಯೇ?","ml-IN":"ഞാൻ കേട്ടത്: {text}. ഇത് ശരിയാണോ?","bn-IN":"আমি শুনেছি: {text}. এটা কি ঠিক?","mr-IN":"मी ऐकलं: {text}. हे बरोबर आहे का?","gu-IN":"મેં આ સાંભળ્યું: {text}. શું આ સાચું છે?","pa-IN":"ਮੈਂ ਇਹ ਸੁਣਿਆ: {text}. ਕੀ ਇਹ ਸਹੀ ਹੈ?","ur-IN":"میں نے یہ سنا: {text}. کیا یہ درست ہے؟","or-IN":"ମୁଁ ଏହା ଶୁଣିଲି: {text}. ଏହା ଠିକ୍ କି?","as-IN":"মই এইটো শুনিলোঁ: {text}. এইটো শুদ্ধ নে?","ne-IN":"मैले यस्तो सुनेँ: {text}. के यो सही हो?","en-IN":"I heard: {text}. Is that correct?"};
   speak((confirmations[language] || "I heard: {text}. Is that correct?").replace("{text}", text));
 }
 async function saveEntry() {
-  const text = $("#entryInput").value.trim(); const entry = { text, action: currentAction, createdAt: new Date().toISOString(), amount: parseAmount(text) };
+  const text = $("#entryInput").value.trim(); const entry = { text, action: currentAction, createdAt: new Date().toISOString(), amount: parseAmount(text), details: extractDetails(text) };
   if (userSession && supabaseClient) {
     $("#modalStatus").textContent = "Saving securely to your shop…";
-    const { error } = await supabaseClient.from("shop_entries").insert({ user_id: userSession.user.id, action: entry.action, transcript: entry.text, amount: entry.amount });
+    const { error } = await supabaseClient.from("shop_entries").insert({ user_id: userSession.user.id, action: entry.action, transcript: entry.text, amount: entry.amount, details: extractDetails(text) });
     if (error) { $("#modalStatus").textContent = `Couldn’t save to your database: ${error.message}`; return; }
     await loadCloudEntries();
   } else {
     savedEntries.unshift(entry); localStorage.setItem("dukaan-dost-entries", JSON.stringify(savedEntries));
   }
-  if (!userSession && entry.amount && currentAction === "sale") { const total = Number(localStorage.getItem("dukaan-dost-sales") || 8450) + entry.amount; localStorage.setItem("dukaan-dost-sales", String(total)); $("#salesTotal").textContent = "₹" + total.toLocaleString("en-IN"); }
+  if (!userSession && entry.amount && currentAction === "sale") { const total = Number(localStorage.getItem("dukaan-dost-sales") || 0) + entry.amount; localStorage.setItem("dukaan-dost-sales", String(total)); $("#salesTotal").textContent = "₹" + total.toLocaleString("en-IN"); }
   closeModal(); toast(userSession ? "Saved securely to your shop." : "Saved to this device’s demo shop.");
 }
 function beginListen(target = "main") {
@@ -56,14 +78,17 @@ function beginListen(target = "main") {
   listenTarget = target; recognition = new SpeechRecognition(); recognition.lang = language; recognition.interimResults = true; recognition.continuous = false;
   if (target === "main") { $("#micButton").classList.add("listening"); $("#micLabel").textContent = "I’m listening…"; $("#micSub").textContent = "Go ahead, tell me about your shop"; $("#transcript").textContent = ""; }
   else { $("#modalSpeak").textContent = "● Listening…"; $("#modalStatus").textContent = "I’m listening. Go ahead."; }
-  recognition.onresult = (event) => { let words = ""; for (let i = event.resultIndex; i < event.results.length; i++) words += event.results[i][0].transcript; if (listenTarget === "main") $("#transcript").textContent = words; else $("#entryInput").value = words; if (event.results[event.results.length - 1].isFinal) { if (listenTarget === "main") { openModal("sale"); $("#entryInput").value = words; } else { $("#modalStatus").textContent = "Got it. Review before saving."; $("#modalSpeak").textContent = "🎙 Speak"; } } };
+  recognition.onresult = (event) => { let words = ""; for (let i = event.resultIndex; i < event.results.length; i++) words += event.results[i][0].transcript; if (listenTarget === "main") $("#transcript").textContent = words; else $("#entryInput").value = words; if (event.results[event.results.length - 1].isFinal) { if (listenTarget === "main") { const action = inferAction(words); if (action === "summary") { showSummary(); return; } openModal(action); $("#entryInput").value = words; review(); } else { $("#modalStatus").textContent = "Got it. Review before saving."; $("#modalSpeak").textContent = "🎙 Speak"; } } };
   recognition.onerror = (event) => { const msg = event.error === "not-allowed" ? "Please allow microphone access, or type your update." : "I didn’t catch that clearly. Please try again or type it."; if (listenTarget === "main") { $("#transcript").textContent = msg; $("#micLabel").textContent = "Didn’t catch that"; } else { $("#modalStatus").textContent = msg; $("#modalSpeak").textContent = "🎙 Speak"; } };
   recognition.onend = () => { $("#micButton").classList.remove("listening"); if (listenTarget === "main") { $("#micLabel").textContent = "Tap to talk to Dost"; $("#micSub").textContent = "I’m listening in Hindi & English"; } else { $("#modalSpeak").textContent = "🎙 Speak"; } recognition = null; };
   try { recognition.start(); } catch { toast("Please wait a moment and try again."); }
 }
 function showSummary() {
-  const sales = Number(localStorage.getItem("dukaan-dost-sales") || 8450);
-  const summary = `Today, you have recorded ₹${sales.toLocaleString("en-IN")} in sales. Basmati rice and sunflower oil are running low. Keep it up!`;
+  const today = new Date().toDateString();
+  const rows = userSession ? cloudEntries.filter(entry => new Date(entry.created_at).toDateString() === today) : savedEntries.filter(entry => new Date(entry.createdAt).toDateString() === today);
+  const sales = userSession ? rows.filter(entry => entry.action === "sale").reduce((sum, entry) => sum + Number(entry.amount || 0), 0) : Number(localStorage.getItem("dukaan-dost-sales") || 0);
+  const expenses = rows.filter(entry => entry.action === "expense").reduce((sum, entry) => sum + Number(entry.amount || 0), 0);
+  const summary = `Today, recorded sales are ₹${sales.toLocaleString("en-IN")} and recorded expenses are ₹${expenses.toLocaleString("en-IN")}. Stock examples on this screen are sample content.`;
   openModal("summary"); $("#entryInput").value = summary; $("#entryInput").readOnly = true; $("#modalHelp").textContent = "Here’s a quick view of your shop. Your records stay on this device."; $("#reviewEntry").closest(".modal-buttons").hidden = true; $("#reviewBox").hidden = false; $("#reviewText").textContent = summary; $("#confirmButtons").hidden = true; speak(summary);
   $("#entryInput").readOnly = false;
 }
@@ -73,18 +98,32 @@ const languageSelect = $("#languageSelect");
 LANGUAGES.forEach(([code, nativeName, englishName]) => { const option = document.createElement("option"); option.value = code; option.textContent = `${nativeName} · ${englishName}`; languageSelect.append(option); });
 if (!LANGUAGES.some(([code]) => code === language)) language = "hi-IN";
 languageSelect.value = language;
-languageSelect.addEventListener("change", () => { language = languageSelect.value; localStorage.setItem("dukaan-dost-language", language); const selected = LANGUAGES.find(([code]) => code === language); $("#micSub").textContent = `Voice input selected: ${selected?.[1] || "Hindi"}`; toast(`Voice language: ${selected?.[2] || "Hindi"}. Browser speech support may vary.`); });
+languageSelect.addEventListener("change", () => { language = languageSelect.value; localStorage.setItem("dukaan-dost-voice-language", language); localStorage.setItem("dukaan-dost-language", language); const selected = LANGUAGES.find(([code]) => code === language); $("#micSub").textContent = `Voice input selected: ${selected?.[1] || "Hindi"}`; toast(`Voice language: ${selected?.[2] || "Hindi"}. Browser speech support may vary.`); persistLanguageSettings(); });
+const interfaceLanguageSelect = $("#interfaceLanguageSelect");
+LANGUAGES.forEach(([code, nativeName, englishName]) => { const option = document.createElement("option"); option.value = code; option.textContent = `${nativeName} · ${englishName}`; interfaceLanguageSelect.append(option); });
+if (!LANGUAGES.some(([code]) => code === interfaceLanguage)) interfaceLanguage = "en-IN";
+interfaceLanguageSelect.value = interfaceLanguage;
+interfaceLanguageSelect.addEventListener("change", () => { interfaceLanguage = interfaceLanguageSelect.value; localStorage.setItem("dukaan-dost-interface-language", interfaceLanguage); document.documentElement.lang = interfaceLanguage.split("-")[0]; document.documentElement.dir = ["ur-IN", "ks-IN", "sd-IN"].includes(interfaceLanguage) ? "rtl" : "ltr"; applyTranslations(); persistLanguageSettings(); });
+function persistLanguageSettings() { if (supabaseClient && userSession) void supabaseClient.auth.updateUser({ data: { interface_language: interfaceLanguage, voice_language: language } }); }
 $$(".suggestion").forEach(button => button.addEventListener("click", () => { const question = button.dataset.say; if (/sale/i.test(question)) { showSummary(); } else { openModal("stock"); $("#entryInput").value = question; } }));
-$("#askDost").addEventListener("click", () => openModal("summary")); $$(".nav-item").forEach(button => button.addEventListener("click", () => { $$(".nav-item").forEach(item => item.classList.remove("active")); button.classList.add("active"); const view = button.dataset.view; if (view !== "home") { const mapping = { sales: "sale", stock: "stock", customers: "credit" }; openModal(mapping[view]); } }));
+$("#askDost").addEventListener("click", showSummary); $$(".nav-item").forEach(button => button.addEventListener("click", () => { $$(".nav-item").forEach(item => item.classList.remove("active")); button.classList.add("active"); const view = button.dataset.view; if (view !== "home") { const mapping = { sales: "sale", stock: "stock", customers: "credit" }; openModal(mapping[view]); } }));
 $(".mobile-menu").addEventListener("click", () => $(".sidebar").classList.toggle("open")); document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !$("#modalBackdrop").hidden) review(); });
-const initialSales = localStorage.getItem("dukaan-dost-sales"); if (initialSales) $("#salesTotal").textContent = "₹" + Number(initialSales).toLocaleString("en-IN");
+const initialSales = localStorage.getItem("dukaan-dost-sales"); $("#salesTotal").textContent = "₹" + Number(initialSales || 0).toLocaleString("en-IN");
 
 function enterApp(session = null, asDemo = false) {
   userSession = session;
   demoMode = asDemo;
   $("#authScreen").hidden = true;
   $(".app-shell").classList.add("authenticated");
+  document.documentElement.lang = interfaceLanguage.split("-")[0];
+  document.documentElement.dir = ["ur-IN", "ks-IN", "sd-IN"].includes(interfaceLanguage) ? "rtl" : "ltr";
+  applyTranslations();
   if (session?.user) {
+    interfaceLanguage = session.user.user_metadata?.interface_language || interfaceLanguage;
+    language = session.user.user_metadata?.voice_language || language;
+    interfaceLanguageSelect.value = interfaceLanguage; languageSelect.value = language;
+    document.documentElement.lang = interfaceLanguage.split("-")[0]; document.documentElement.dir = ["ur-IN", "ks-IN", "sd-IN"].includes(interfaceLanguage) ? "rtl" : "ltr";
+    applyTranslations();
     const name = session.user.user_metadata?.full_name || session.user.user_metadata?.name || session.user.email?.split("@")[0] || "Shop owner";
     $("#profileName").textContent = name;
     $("#profileEmail").textContent = session.user.email || "Signed in with Google";
@@ -99,13 +138,20 @@ function enterApp(session = null, asDemo = false) {
   }
 }
 
+$("#homeEntrySubmit").addEventListener("click", () => { const text = $("#homeEntryInput").value.trim(); if (!text) return; const action = inferAction(text); if (action === "summary") { showSummary(); $("#homeEntryInput").value = ""; return; } openModal(action); $("#entryInput").value = text; $("#homeEntryInput").value = ""; review(); });
+$("#homeEntryInput").addEventListener("keydown", event => { if (event.key === "Enter") $("#homeEntrySubmit").click(); });
+
 async function loadCloudEntries() {
   if (!supabaseClient || !userSession) return;
-  const { data, error } = await supabaseClient.from("shop_entries").select("action,amount,created_at").order("created_at", { ascending: false }).limit(1000);
+  const { data, error } = await supabaseClient.from("shop_entries").select("action,amount,created_at,transcript,details").order("created_at", { ascending: false }).limit(1000);
   if (error) { toast("Couldn’t load shop records. Check your database setup."); return; }
+  cloudEntries = data || [];
   const today = new Date();
-  const total = (data || []).filter(row => row.action === "sale" && new Date(row.created_at).toDateString() === today.toDateString()).reduce((sum, row) => sum + Number(row.amount || 0), 0);
+  const todaysRows = cloudEntries.filter(row => new Date(row.created_at).toDateString() === today.toDateString());
+  const total = todaysRows.filter(row => row.action === "sale").reduce((sum, row) => sum + Number(row.amount || 0), 0);
+  const collected = todaysRows.filter(row => row.action === "customer_payment").reduce((sum, row) => sum + Number(row.amount || 0), 0);
   $("#salesTotal").textContent = "₹" + total.toLocaleString("en-IN");
+  $("#collectedTotal").textContent = "₹" + collected.toLocaleString("en-IN");
 }
 
 $("#googleSignIn").addEventListener("click", async () => {

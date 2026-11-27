@@ -1,6 +1,3 @@
-// Add your Supabase project URL and anon/public key here.
-// This key is intended for browser use; never put a service-role key in this file.
-window.DUKAAN_CONFIG = {
-  supabaseUrl: "https://bjsrdolbmfuhlyqhaisw.supabase.co",
-  supabaseAnonKey: "sb_publishable_sc0pMDFdpmxz8NWbHr4RtA_XIUxOFfp",
-};
+// Generated into dist/config.js from SUPABASE_URL and SUPABASE_ANON_KEY at build time.
+// The public/publishable key is safe for browser use; never supply a service-role key.
+window.DUKAAN_CONFIG = window.DUKAAN_CONFIG || {};
