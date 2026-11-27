@@ -9,8 +9,8 @@ let recognition = null;
 let listenTarget = "main";
 const savedEntries = JSON.parse(localStorage.getItem("dukaan-dost-entries") || "[]");
 const appConfig = window.DUKAAN_CONFIG || {};
-const hasCloudConfig = Boolean(appConfig.supabaseUrl && appConfig.supabaseAnonKey && window.supabase?.createClient);
-const supabaseClient = hasCloudConfig ? window.supabase.createClient(appConfig.supabaseUrl, appConfig.supabaseAnonKey) : null;
+const hasSupabaseConfig = Boolean(appConfig.supabaseUrl && appConfig.supabaseAnonKey);
+let supabaseClient = null;
 let userSession = null;
 let demoMode = false;
 const actionInfo = {
@@ -110,7 +110,8 @@ async function loadCloudEntries() {
 
 $("#googleSignIn").addEventListener("click", async () => {
   const message = $("#authMessage");
-  if (!supabaseClient) { message.textContent = "Google sign-in needs your Supabase project URL and public anon key. See README for setup; demo mode is ready below."; return; }
+  if (!hasSupabaseConfig) { message.textContent = "Google sign-in isn’t connected yet. Add your Supabase URL and public anon key in config.js, then configure Google OAuth."; return; }
+  if (!supabaseClient) { message.textContent = "Connecting to your sign-in service. Please try again in a moment."; return; }
   message.textContent = "Connecting to Google…";
   const { error } = await supabaseClient.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
   if (error) message.textContent = `Couldn’t start Google sign-in: ${error.message}`;
@@ -135,4 +136,17 @@ async function initializeAuth() {
     if (localStorage.getItem("dukaan-dost-demo-session") === "true") enterApp(null, true);
   }
 }
-void initializeAuth();
+function startAuth() {
+  if (!hasSupabaseConfig) { void initializeAuth(); return; }
+  $("#googleSignIn").disabled = true;
+  const script = document.createElement("script");
+  script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+  script.onload = () => {
+    if (window.supabase?.createClient) { supabaseClient = window.supabase.createClient(appConfig.supabaseUrl, appConfig.supabaseAnonKey); $("#googleSignIn").disabled = false; }
+    else { $("#authMessage").textContent = "Could not load the sign-in service. Check your connection and reload."; }
+    void initializeAuth();
+  };
+  script.onerror = () => { $("#authMessage").textContent = "Could not load the sign-in service. Check your connection and reload."; void initializeAuth(); };
+  document.head.append(script);
+}
+startAuth();
