@@ -297,13 +297,33 @@ async function loadCloudEntries() {
   $("#collectedTotal").textContent = "₹" + collected.toLocaleString("en-IN");
 }
 
+function googleSetupMessage() {
+  if (interfaceLanguage === "ta-IN") return "Google sign-in இன்னும் Supabase-ல் இயக்கப்படவில்லை. Supabase Dashboard → Authentication → Sign-in / Providers → Google-ல் Google OAuth Web Client ID மற்றும் Client Secret சேர்த்து Enable செய்து Save செய்யுங்கள். Secret-ஐ app அல்லது chat-ல் பகிர வேண்டாம்.";
+  return "Google sign-in is not enabled in Supabase yet. In Supabase Dashboard → Authentication → Sign-in / Providers → Google, add your Google OAuth Web Client ID and Client Secret, then enable and save Google. Enter the secret only in Supabase—never in this app or chat.";
+}
+async function showGoogleProviderStatus() {
+  try {
+    const response = await fetch(`${appConfig.supabaseUrl}/auth/v1/settings`, { headers: { apikey: appConfig.supabaseAnonKey } });
+    if (!response.ok) return;
+    const settings = await response.json();
+    if (settings.external && settings.external.google === false) {
+      $("#authCopy").textContent = interfaceLanguage === "ta-IN" ? "உங்கள் Google கணக்கில் உள்நுழைய, ஒருமுறை Supabase OAuth அமைப்பு முடிக்க வேண்டும்." : "One-time Supabase Google OAuth setup is required before you can sign in with your Google account.";
+      $("#authMessage").textContent = googleSetupMessage();
+    }
+  } catch { /* Keep sign-in available if the status check is temporarily unavailable. */ }
+}
 $("#googleSignIn").addEventListener("click", async () => {
   const message = $("#authMessage");
-  if (!hasSupabaseConfig) { message.textContent = "Google sign-in isn’t connected yet. Add your Supabase URL and public anon key in config.js, then configure Google OAuth."; return; }
+  if (!hasSupabaseConfig) { message.textContent = "This app is missing its Supabase URL and public key. Add them to the local environment or deployment settings, then configure Google OAuth in Supabase."; return; }
   if (!supabaseClient) { message.textContent = "Connecting to your sign-in service. Please try again in a moment."; return; }
   message.textContent = "Connecting to Google…";
   const { error } = await supabaseClient.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
-  if (error) message.textContent = `Couldn’t start Google sign-in: ${error.message}`;
+  if (error) {
+    const reason = error.message || "";
+    message.textContent = /provider.*not enabled|unsupported provider/i.test(reason) ? googleSetupMessage()
+      : /redirect|url.*not allowed/i.test(reason) ? (interfaceLanguage === "ta-IN" ? "இந்த முகவரி Supabase-ல் அனுமதிக்கப்படவில்லை. Authentication → URL Configuration-ல் இந்த app-ன் முகவரியை Redirect URLs-ல் சேர்க்கவும்." : "This app URL is not allowed yet. Add its origin under Supabase Authentication → URL Configuration → Redirect URLs.")
+      : `Couldn’t start Google sign-in: ${reason}`;
+  }
 });
 $("#demoSignIn").addEventListener("click", () => { localStorage.setItem("dukaan-dost-demo-session", "true"); enterApp(null, true); });
 $("#signOutButton").addEventListener("click", async () => {
@@ -313,13 +333,14 @@ $("#signOutButton").addEventListener("click", async () => {
 
 async function initializeAuth() {
   if (supabaseClient) {
+    $("#authCopy").textContent = "Sign in with Google to keep your shop records private and available across devices.";
     const { data } = await supabaseClient.auth.getSession();
     if (data.session) enterApp(data.session, false);
+    else await showGoogleProviderStatus();
     supabaseClient.auth.onAuthStateChange((event, session) => {
       if (session) enterApp(session, false);
       else if (event === "SIGNED_OUT") { $(".app-shell").classList.remove("authenticated"); $("#authScreen").hidden = false; }
     });
-    $("#authCopy").textContent = "Sign in with Google to keep your shop records private and available across devices.";
   } else {
     $("#authCopy").textContent = "Sign in with Google to keep your shop records private and available across devices. The owner must connect the database once; you can explore the demo now.";
     if (localStorage.getItem("dukaan-dost-demo-session") === "true") enterApp(null, true);

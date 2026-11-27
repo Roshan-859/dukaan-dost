@@ -10,11 +10,11 @@ Use Node.js 22 or newer. Copy `.env.example` to `.env`, set `SUPABASE_URL` and t
 npm run dev
 ```
 
-Open `http://localhost:8000`. `npm run build` creates a deployable static site in `dist/`, including a generated `config.js`. The `.env` file and build output are ignored by Git. A Supabase service-role key must never be used in the browser.
+Open `http://127.0.0.1:8000`. `npm run build` creates a deployable static site in `dist/`, including a generated `config.js`. The `.env` file and build output are ignored by Git. A Supabase service-role key must never be used in the browser.
 
 ## Supabase and Google sign-in
 
-This app uses the existing Dukaan Dost Supabase project. In Supabase, open **Authentication → Providers → Google** and enable Google. Create a Google OAuth Web client and enter its client ID and secret in Supabase. Set the Google consent screen to **External** and publish it when you want any Google account to sign in; Google testing mode can restrict sign-in to test users.
+This app uses the existing Dukaan Dost Supabase project. Google sign-in requires one-time OAuth setup. The project currently reports the Google provider as disabled, so sign-in will not work until it is enabled. In Supabase, open **Authentication → Sign-in / Providers → Google**, enter a Google OAuth Web client ID and secret, enable Google, and save. Create the OAuth client in your Google Cloud project. Set its consent screen to **External** and publish it when you want any Google account to sign in; Google testing mode can restrict sign-in to test users. Never paste the client secret into this app or GitHub.
 
 Add these Google OAuth client **Authorized redirect URI** values in Google Cloud:
 
@@ -23,6 +23,7 @@ Add these Google OAuth client **Authorized redirect URI** values in Google Cloud
 In Supabase **Authentication → URL Configuration**, set the Site URL to your deployed site origin and add the following Redirect URLs:
 
 - `http://localhost:8000/**` for local development
+- `http://127.0.0.1:8000/**` for the local preview link printed by `npm run dev`
 - `https://YOUR_DEPLOYED_HOST/**` for the deployed site (replace with its real origin)
 
 Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` as local environment variables or deployment build variables. The anon/publishable key is intended for browser use; all table access is protected with Row Level Security.

@@ -16,4 +16,4 @@ const server = createServer(async (req, res) => {
   catch { res.writeHead(404); res.end("Not found"); }
 });
 const port = Number(process.env.PORT || 8000);
-server.listen(port, "127.0.0.1", () => console.log(`Dukaan Dost available at http://localhost:${port}`));
+server.listen(port, "127.0.0.1", () => console.log(`Dukaan Dost available at http://127.0.0.1:${port}`));
