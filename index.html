@@ -10,8 +10,32 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="upgrade.css" />
 </head>
 <body>
+  <section class="auth-screen" id="authScreen">
+    <div class="auth-brand"><span class="brand-mark">द</span><span>Dukaan<span class="brand-light"> Dost</span></span></div>
+    <div class="auth-layout">
+      <div class="auth-story">
+        <span class="auth-kicker"><span class="live-dot"></span> APNA SHOP, APNI AAWAAZ</span>
+        <h1>Your shop runs<br>better when it<br><em>speaks your language.</em></h1>
+        <p>Sales, stock and customer credit—tell Dost what happened, and get back to business.</p>
+        <div class="auth-language-pills"><span>தமிழ்</span><span>తెలుగు</span><span>हिन्दी</span><span>ಕನ್ನಡ</span><span>বাংলা</span><span>+ more</span></div>
+        <div class="auth-illustration" aria-hidden="true"><div class="auth-sun"></div><div class="auth-store"><span>आपकी दुकान</span><div><i></i><i></i><i></i><i></i></div></div><div class="auth-leaf">✦</div></div>
+      </div>
+      <div class="auth-card">
+        <span class="auth-card-icon">✦</span><p class="auth-overline">WELCOME TO YOUR SHOP</p>
+        <h2 id="authTitle">Sign in to Dukaan Dost</h2>
+        <p class="auth-copy" id="authCopy">Use your Google account to keep your shop records private and available across devices.</p>
+        <button id="googleSignIn" class="google-button"><span class="google-g">G</span> Continue with Google <span class="google-arrow">→</span></button>
+        <div class="auth-divider"><span>OR</span></div>
+        <button id="demoSignIn" class="demo-button">Explore the demo shop <span>↗</span></button>
+        <p class="auth-note" id="authNote">Any Google account can sign in. Your shop data is private to your account.</p>
+        <p class="auth-message" id="authMessage" role="status"></p>
+      </div>
+    </div>
+    <footer class="auth-footer"><span>© Dukaan Dost</span><span>Simple. Apna. Helpful.</span></footer>
+  </section>
   <div class="app-shell">
     <aside class="sidebar">
       <a class="brand" href="#" aria-label="Dukaan Dost home">
@@ -27,14 +51,14 @@
       </nav>
       <div class="sidebar-bottom">
         <div class="help-card"><span class="help-icon">✦</span><strong>Need a hand?</strong><p>Ask Dost anything about your shop.</p><button id="askDost">Talk to Dost <span>↗</span></button></div>
-        <button class="profile"><span class="profile-avatar">RS</span><span><strong>Rajesh Sharma</strong><small>Shop owner</small></span><span class="dots">···</span></button>
+        <div class="profile"><span class="profile-avatar" id="profileAvatar">RS</span><span><strong id="profileName">Rajesh Sharma</strong><small id="profileEmail">Demo shop</small></span><button class="signout-button" id="signOutButton" title="Sign out" aria-label="Sign out">↪</button></div>
       </div>
     </aside>
 
     <main class="main-content">
-      <header class="topbar"><div class="mobile-brand"><span class="brand-mark">द</span> Dukaan Dost</div><div class="breadcrumb">My shop <span>/</span> <strong>Overview</strong></div><div class="top-actions"><button class="language" id="languageButton"><span>◉</span> <span id="languageLabel">हिन्दी</span> <b>⌄</b></button><button class="icon-button notification" aria-label="Notifications">♧<i></i></button><button class="mobile-menu" aria-label="Open menu">☰</button></div></header>
+      <header class="topbar"><div class="mobile-brand"><span class="brand-mark">द</span> Dukaan Dost</div><div class="breadcrumb">My shop <span>/</span> <strong>Overview</strong></div><div class="top-actions"><label class="language-label" for="languageSelect">Voice</label><select class="language" id="languageSelect" aria-label="Choose voice language"></select><button class="icon-button notification" aria-label="Notifications">♧<i></i></button><button class="mobile-menu" aria-label="Open menu">☰</button></div></header>
       <div class="page-wrap">
-        <section class="welcome-row"><div><div class="eyebrow"><span class="live-dot"></span> <span id="dateText">YOUR SHOP AT A GLANCE</span></div><h1>Namaste, Rajesh <span class="wave">✦</span></h1><p class="subheading">A good day to grow your business.</p></div><button class="date-pill"><span>▦</span> Today, 27 Nov <b>⌄</b></button></section>
+        <section class="welcome-row"><div><div class="eyebrow"><span class="live-dot"></span> <span id="dateText">YOUR SHOP AT A GLANCE</span></div><h1>Namaste, <span id="welcomeName">Rajesh</span> <span class="wave">✦</span></h1><p class="subheading">A good day to grow your business.</p></div><button class="date-pill"><span>▦</span> Today, 27 Nov <b>⌄</b></button></section>
 
         <section class="hero-card" aria-labelledby="voiceTitle"><div class="hero-copy"><span class="voice-kicker"><span class="sparkle">✦</span> YOUR VOICE-POWERED SHOP ASSISTANT</span><h2 id="voiceTitle">How can I help<br />your shop today?</h2><p>Just say it in Hindi, English, or whichever feels right.</p><div class="voice-actions"><button class="mic-button" id="micButton" aria-label="Start voice recording"><span class="mic-glyph">●</span><span class="mic-rings"></span></button><div class="mic-label"><strong id="micLabel">Tap to talk to Dost</strong><small id="micSub">I’m listening in Hindi & English</small></div></div><div class="voice-transcript" id="transcript" aria-live="polite"></div><div class="try-line"><span>TRY SAYING</span><button class="suggestion" data-say="Aaj ki sale kitni hui?">“Aaj ki sale kitni hui?”</button><button class="suggestion" data-say="What is running low?">“What is running low?”</button></div></div><div class="hero-art" aria-hidden="true"><div class="sun"></div><div class="art-spark s1">✳</div><div class="art-spark s2">✦</div><div class="shop-roof"></div><div class="shop-front"><div class="shop-sign">शर्मा किराना</div><div class="awning"><span></span><span></span><span></span><span></span><span></span></div><div class="store-window"><div class="shelf shelf-one"></div><div class="shelf shelf-two"></div><i></i><i></i><i></i><b></b><b></b></div><div class="store-door"></div></div><div class="plant plant-left">♣</div><div class="plant plant-right">♣</div><div class="ground"></div><div class="speech-bubble">Your shop is doing great! <span>↗</span></div></div></section>
 
@@ -54,6 +78,8 @@
 
   <div class="modal-backdrop" id="modalBackdrop" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="modal-close" id="closeModal" aria-label="Close">×</button><div class="modal-mark" id="modalIcon">✦</div><p class="modal-eyebrow">DUKAAN DOST</p><h2 id="modalTitle">Record a sale</h2><p class="modal-help" id="modalHelp">Tell me what happened, or type it below.</p><label for="entryInput" class="sr-only">Describe your update</label><textarea id="entryInput" rows="3" placeholder="e.g. Ravi took two tea packets for ₹40 on udhaar"></textarea><div class="modal-buttons"><button class="secondary-button" id="modalSpeak">🎙 Speak</button><button class="primary-button" id="reviewEntry">Review entry <span>→</span></button></div><div class="review-box" id="reviewBox" hidden><div class="review-check">✓</div><div><strong>Does this look right?</strong><p id="reviewText"></p></div></div><div class="confirm-buttons" id="confirmButtons" hidden><button class="secondary-button" id="editEntry">Edit</button><button class="primary-button" id="confirmEntry">Yes, save it <span>✓</span></button></div><p class="modal-status" id="modalStatus" aria-live="polite"></p></section></div>
   <div class="toast" id="toast" role="status"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

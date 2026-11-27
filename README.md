@@ -1,18 +1,41 @@
 # Dukaan Dost
 
-A mobile-first, voice-friendly prototype for the day-to-day work of an Indian kirana store.
+A mobile-first, voice-first helper for owners and family members running kirana stores in India.
 
 ## Run locally
 
-Open `index.html` in a modern browser. For microphone access, serve this folder over localhost (for example, with `python3 -m http.server 8000`) and visit `http://localhost:8000`.
+Serve this folder from localhost, then open `http://localhost:8000`:
 
-## Prototype features
+```sh
+python3 -m http.server 8000
+```
 
-- Shop overview with sales, customer credit, and low-stock examples
-- Quick actions for sales, stock updates, customer udhaar, and daily summaries
-- Hindi and Indian English speech recognition when supported by the browser
-- Text entry fallback and spoken read-back
-- Explicit review and confirmation before a record is saved
-- Demo records stored in browser local storage
+Voice recognition and spoken replies use the browser's Web Speech support. Browser speech support and quality vary by language, device, and accent; typed entry remains available.
 
-This is a front-end prototype. It uses sample dashboard figures and local browser storage; it is not connected to a real shop, payment system, or cloud database.
+## Language choices
+
+The voice selector includes all 22 languages in the Constitution of India's Eighth Schedule, plus English. It sets the browser speech recognition and text-to-speech locale. Browser support and speech quality vary by language. The current interface text is English; full translation of every screen is a next step.
+
+## Google sign-in and cloud database
+
+The app uses Supabase Auth for Google OAuth and Supabase Postgres for shop entries. Until configured, **Explore the demo shop** works locally and saves demo entries in this browser only.
+
+1. Create a Supabase project.
+2. In Supabase, open **Authentication → Providers → Google** and enable Google. Create a Web OAuth client in Google Cloud; enter its client ID and secret in Supabase. Set the Google consent screen to **External** and publish it when you want any Google account to sign in. Google's testing mode can limit access to test users.
+3. In Supabase **URL Configuration**, add your site origin and local development origin (for example, `http://localhost:8000`) to the allowed redirect URLs.
+4. Run `supabase-schema.sql` in the Supabase SQL Editor. It creates the entries table and row-level security policies so signed-in users can only read and change their own records.
+5. Put your Supabase project URL and **anon/publishable key** in `config.js`. Never put a service-role key in browser code.
+6. Reload the app and choose **Continue with Google**.
+
+Supabase's Google setup requires a Google OAuth web client ID and secret configured in the provider settings; the secret belongs in Supabase, never in this repository. See [Supabase Google sign-in setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google).
+
+## Included
+
+- Improved sign-in landing page with Google OAuth and a demo entry point
+- Voice language selector for the 22 scheduled Indian languages plus English
+- Sales, stock, udhaar, and summary actions
+- Read-back and explicit confirmation before saving
+- Local demo records or private per-user cloud records through Supabase
+- Responsive layout for mobile and desktop
+
+Dashboard figures and low-stock examples are sample content. This prototype is not connected to payment rails or an inventory service.
