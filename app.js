@@ -15,6 +15,7 @@ let supabaseClient = null;
 let userSession = null;
 let demoMode = false;
 let cloudEntries = [];
+let reviewedDetails = null;
 const actionInfo = {
   sale: ["Record a sale", "Tell me what happened, or type it below.", "e.g. Ravi took two tea packets for ₹40 on udhaar", "↗"],
   stock: ["Update stock", "Tell me what came in or what is running low.", "e.g. Add 12 bottles of sunflower oil to stock", "▦"],
@@ -34,7 +35,7 @@ function openModal(action) {
   currentAction = actionInfo[action] ? action : "sale";
   const [title, help, placeholder, icon] = actionInfo[currentAction];
   $("#modalTitle").textContent = translate(actionTranslationKey[currentAction]) || title; $("#modalHelp").textContent = help; $("#entryInput").placeholder = placeholder; $("#entryInput").value = ""; $("#modalIcon").textContent = icon;
-  $("#reviewBox").hidden = true; $("#confirmButtons").hidden = true; $("#modalStatus").textContent = ""; $("#reviewEntry").closest(".modal-buttons").hidden = false;
+  reviewedDetails = null; $("#reviewBox").hidden = true; $("#confirmButtons").hidden = true; $("#modalStatus").textContent = ""; $("#reviewEntry").closest(".modal-buttons").hidden = false;
   $("#modalBackdrop").hidden = false; setTimeout(() => $("#entryInput").focus(), 80);
 }
 function closeModal() { $("#modalBackdrop").hidden = true; if (recognition) { recognition.stop(); recognition = null; } }
@@ -45,30 +46,45 @@ function extractDetails(text) {
   const partyMatch = text.match(/(?:from|to|paid by|paid|customer)\s+([\p{L}][\p{L} .'-]{1,30}?)(?=\s+(?:for|₹|rs\.?|rupees?|by|on)\b|[,.;]|$)/iu) || text.match(/^([\p{Lu}][\p{L}.'-]{1,24})\s+(?:paid|took|owes|gave|bought)\b/u);
   return { amount: parseAmount(text), quantity: quantityMatch ? Number(quantityMatch[1]) : null, quantity_unit: quantityMatch?.[2] || null, counterparty: partyMatch?.[1]?.trim() || null, payment_status: /udhaar|credit/i.test(text) ? "credit" : paymentMatch ? paymentMatch[1].toLowerCase() : null };
 }
-function review() {
+async function review() {
   const text = $("#entryInput").value.trim(); if (!text) { $("#modalStatus").textContent = "Please say or type an update first."; return; }
-  const details = extractDetails(text);
+  let details = extractDetails(text);
+  if (userSession && supabaseClient) {
+    $("#modalStatus").textContent = "Dost is understanding your entry…";
+    try {
+      const { data, error } = await supabaseClient.functions.invoke("dukaan-assistant", { body: { task: "parse", text, action: currentAction, language } });
+      if (error) throw error;
+      if (data?.result && typeof data.result === "object") {
+        for (const [key, value] of Object.entries(data.result)) if (value !== null && value !== undefined && value !== "") details[key] = value;
+      }
+    } catch (error) {
+      console.warn("AI parsing unavailable; using local entry assistance.", error?.message || error);
+    }
+  }
   let prompt = "";
-  if (["sale", "credit", "customer_payment", "supplier_payment", "expense"].includes(currentAction) && !details.amount) prompt = language === "hi-IN" ? "कितनी राशि दर्ज करूँ?" : language === "ta-IN" ? "எவ்வளவு தொகையைப் பதிவு செய்ய வேண்டும்?" : language === "bn-IN" ? "কত টাকা লিখব?" : language === "te-IN" ? "ఎంత మొత్తాన్ని నమోదు చేయాలి?" : "What amount should I record?";
+  if (details.clarification) prompt = String(details.clarification).slice(0, 220);
+  else if (["sale", "credit", "customer_payment", "supplier_payment", "expense"].includes(currentAction) && !details.amount) prompt = language === "hi-IN" ? "कितनी राशि दर्ज करूँ?" : language === "ta-IN" ? "எவ்வளவு தொகையைப் பதிவு செய்ய வேண்டும்?" : language === "bn-IN" ? "কত টাকা লিখব?" : language === "te-IN" ? "ఎంత మొత్తాన్ని నమోదు చేయాలి?" : "What amount should I record?";
   else if (["credit", "customer_payment"].includes(currentAction) && !details.counterparty) prompt = "Which customer is this for?";
   else if (currentAction === "supplier_payment" && !details.counterparty) prompt = "Which supplier is this payment for?";
   else if (currentAction === "stock" && !details.quantity) prompt = "What quantity should I add or remove?";
-  if (prompt) { $("#modalStatus").textContent = prompt; speak(prompt); return; }
+  if (prompt) { reviewedDetails = null; $("#modalStatus").textContent = prompt; speak(prompt); return; }
+  reviewedDetails = details;
   $("#modalStatus").textContent = ""; $("#reviewText").textContent = text; $("#reviewBox").hidden = false; $("#confirmButtons").hidden = false; $("#reviewEntry").closest(".modal-buttons").hidden = true;
   const confirmations = {"hi-IN":"मैंने यह सुना: {text}. क्या यह सही है?","ta-IN":"நான் கேட்டது: {text}. இது சரியா?","te-IN":"నేను విన్నది: {text}. ఇది సరైనదేనా?","kn-IN":"ನಾನು ಕೇಳಿದ್ದು: {text}. ಇದು ಸರಿಯೇ?","ml-IN":"ഞാൻ കേട്ടത്: {text}. ഇത് ശരിയാണോ?","bn-IN":"আমি শুনেছি: {text}. এটা কি ঠিক?","mr-IN":"मी ऐकलं: {text}. हे बरोबर आहे का?","gu-IN":"મેં આ સાંભળ્યું: {text}. શું આ સાચું છે?","pa-IN":"ਮੈਂ ਇਹ ਸੁਣਿਆ: {text}. ਕੀ ਇਹ ਸਹੀ ਹੈ?","ur-IN":"میں نے یہ سنا: {text}. کیا یہ درست ہے؟","or-IN":"ମୁଁ ଏହା ଶୁଣିଲି: {text}. ଏହା ଠିକ୍ କି?","as-IN":"মই এইটো শুনিলোঁ: {text}. এইটো শুদ্ধ নে?","ne-IN":"मैले यस्तो सुनेँ: {text}. के यो सही हो?","en-IN":"I heard: {text}. Is that correct?"};
-  speak((confirmations[language] || "I heard: {text}. Is that correct?").replace("{text}", text));
+  speak((confirmations[language] || "I heard: {text}. Is that correct?").replace("{text}", details.readback || text));
 }
 async function saveEntry() {
-  const text = $("#entryInput").value.trim(); const entry = { text, action: currentAction, createdAt: new Date().toISOString(), amount: parseAmount(text), details: extractDetails(text) };
+  const text = $("#entryInput").value.trim(); const details = reviewedDetails || extractDetails(text); const entry = { text, action: currentAction, createdAt: new Date().toISOString(), amount: Number(details.amount ?? parseAmount(text)), details };
   if (userSession && supabaseClient) {
     $("#modalStatus").textContent = "Saving securely to your shop…";
-    const { error } = await supabaseClient.from("shop_entries").insert({ user_id: userSession.user.id, action: entry.action, transcript: entry.text, amount: entry.amount, details: extractDetails(text) });
+    const { error } = await supabaseClient.from("shop_entries").insert({ user_id: userSession.user.id, action: entry.action, transcript: entry.text, amount: entry.amount, details });
     if (error) { $("#modalStatus").textContent = `Couldn’t save to your database: ${error.message}`; return; }
     await loadCloudEntries();
   } else {
     savedEntries.unshift(entry); localStorage.setItem("dukaan-dost-entries", JSON.stringify(savedEntries));
   }
   if (!userSession && entry.amount && currentAction === "sale") { const total = Number(localStorage.getItem("dukaan-dost-sales") || 0) + entry.amount; localStorage.setItem("dukaan-dost-sales", String(total)); $("#salesTotal").textContent = "₹" + total.toLocaleString("en-IN"); }
+  reviewedDetails = null;
   closeModal(); toast(userSession ? "Saved securely to your shop." : "Saved to this device’s demo shop.");
 }
 function beginListen(target = "main") {
@@ -91,6 +107,16 @@ function showSummary() {
   const summary = `Today, recorded sales are ₹${sales.toLocaleString("en-IN")} and recorded expenses are ₹${expenses.toLocaleString("en-IN")}. Stock examples on this screen are sample content.`;
   openModal("summary"); $("#entryInput").value = summary; $("#entryInput").readOnly = true; $("#modalHelp").textContent = "Here’s a quick view of your shop. Your records stay on this device."; $("#reviewEntry").closest(".modal-buttons").hidden = true; $("#reviewBox").hidden = false; $("#reviewText").textContent = summary; $("#confirmButtons").hidden = true; speak(summary);
   $("#entryInput").readOnly = false;
+  if (userSession && supabaseClient) void requestAiSummary({ sales, expenses, entries: rows.length });
+}
+async function requestAiSummary(totals) {
+  try {
+    const { data, error } = await supabaseClient.functions.invoke("dukaan-assistant", { body: { task: "summary", totals, language } });
+    if (error || !data?.summary) return;
+    $("#reviewText").textContent = data.summary;
+    $("#entryInput").value = data.summary;
+    speak(data.summary);
+  } catch (error) { console.warn("AI summary unavailable.", error?.message || error); }
 }
 $$("[data-action]").forEach(button => button.addEventListener("click", () => { const action = button.dataset.action; if (action === "summary") showSummary(); else openModal(action); }));
 $("#micButton").addEventListener("click", () => beginListen("main")); $("#modalSpeak").addEventListener("click", () => beginListen("modal")); $("#reviewEntry").addEventListener("click", review); $("#confirmEntry").addEventListener("click", saveEntry); $("#editEntry").addEventListener("click", () => { $("#reviewBox").hidden = true; $("#confirmButtons").hidden = true; $("#reviewEntry").closest(".modal-buttons").hidden = false; $("#entryInput").focus(); }); $("#closeModal").addEventListener("click", closeModal); $("#modalBackdrop").addEventListener("click", e => { if (e.target === $("#modalBackdrop")) closeModal(); });

@@ -29,9 +29,23 @@ Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` as local environment variables or dep
 
 Run `supabase-schema.sql` in the Supabase SQL Editor. It creates/updates the private `shop_entries` ledger, stores entry details as JSON, and applies per-user RLS policies. Existing records are preserved.
 
+## Gemini AI assistant
+
+The signed-in app can use Gemini to interpret a spoken or typed ledger entry, ask one concise clarification, and produce a short daily summary. This is API inference at request time; it does not train or fine-tune a model. Only the current entry text is sent for parsing. Summaries send numeric totals and an entry count, not the underlying ledger. The app still shows a read-back and requires the user to confirm before saving.
+
+Never put a Gemini key in `.env` used by the static site, `config.js`, browser code, or GitHub. If a key has been pasted into chat or otherwise exposed, revoke it in Google AI Studio and create a replacement. Set the replacement only as a Supabase Edge Function secret:
+
+```sh
+supabase secrets set GEMINI_API_KEY=YOUR_ROTATED_KEY --project-ref YOUR_SUPABASE_PROJECT_REF
+supabase functions deploy dukaan-assistant --project-ref YOUR_SUPABASE_PROJECT_REF
+```
+
+The function uses `gemini-3.8-flash` by default. To select another model supported by your Gemini API account, set the private `GEMINI_MODEL` function secret. The function requires a valid signed-in Supabase session (`verify_jwt = true`). Demo mode stays local and does not call Gemini. If AI is unavailable, signed-in entries fall back to the built-in local extraction and clarification prompts.
+
 ## Included
 
 - Google OAuth with the existing Supabase Auth project and a local demo mode
+- Optional server-side Gemini assistance for entry parsing and daily summaries; requires the private Supabase function secret and deployment steps above
 - Separate, independently saved interface and voice language settings
 - Core navigation and action labels for English plus all 22 Eighth Schedule language packs; Urdu, Kashmiri, and Sindhi enable RTL layout
 - Voice and typed entry, simple action/detail extraction, clarification prompts, spoken read-back, and an explicit save confirmation
