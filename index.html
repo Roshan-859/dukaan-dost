@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f5f4ef" />
+  <meta name="description" content="Dukaan Dost — a voice-first helper for your kirana store." />
+  <title>Dukaan Dost — Your shop, in your voice</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="Dukaan Dost home">
+        <span class="brand-mark">द</span><span>Dukaan<span class="brand-light"> Dost</span></span>
+      </a>
+      <div class="shop-switch"><div class="shop-avatar">S</div><div><strong>Sharma Kirana</strong><small>Indiranagar, Bengaluru</small></div><span class="chevron">⌄</span></div>
+      <p class="nav-label">YOUR SHOP</p>
+      <nav class="main-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-view="home"><span>◫</span> Overview</button>
+        <button class="nav-item" data-view="sales"><span>↗</span> Sales & udhaar <i>3</i></button>
+        <button class="nav-item" data-view="stock"><span>▦</span> My stock</button>
+        <button class="nav-item" data-view="customers"><span>♙</span> Customers</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="help-card"><span class="help-icon">✦</span><strong>Need a hand?</strong><p>Ask Dost anything about your shop.</p><button id="askDost">Talk to Dost <span>↗</span></button></div>
+        <button class="profile"><span class="profile-avatar">RS</span><span><strong>Rajesh Sharma</strong><small>Shop owner</small></span><span class="dots">···</span></button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar"><div class="mobile-brand"><span class="brand-mark">द</span> Dukaan Dost</div><div class="breadcrumb">My shop <span>/</span> <strong>Overview</strong></div><div class="top-actions"><button class="language" id="languageButton"><span>◉</span> <span id="languageLabel">हिन्दी</span> <b>⌄</b></button><button class="icon-button notification" aria-label="Notifications">♧<i></i></button><button class="mobile-menu" aria-label="Open menu">☰</button></div></header>
+      <div class="page-wrap">
+        <section class="welcome-row"><div><div class="eyebrow"><span class="live-dot"></span> <span id="dateText">YOUR SHOP AT A GLANCE</span></div><h1>Namaste, Rajesh <span class="wave">✦</span></h1><p class="subheading">A good day to grow your business.</p></div><button class="date-pill"><span>▦</span> Today, 27 Nov <b>⌄</b></button></section>
+
+        <section class="hero-card" aria-labelledby="voiceTitle"><div class="hero-copy"><span class="voice-kicker"><span class="sparkle">✦</span> YOUR VOICE-POWERED SHOP ASSISTANT</span><h2 id="voiceTitle">How can I help<br />your shop today?</h2><p>Just say it in Hindi, English, or whichever feels right.</p><div class="voice-actions"><button class="mic-button" id="micButton" aria-label="Start voice recording"><span class="mic-glyph">●</span><span class="mic-rings"></span></button><div class="mic-label"><strong id="micLabel">Tap to talk to Dost</strong><small id="micSub">I’m listening in Hindi & English</small></div></div><div class="voice-transcript" id="transcript" aria-live="polite"></div><div class="try-line"><span>TRY SAYING</span><button class="suggestion" data-say="Aaj ki sale kitni hui?">“Aaj ki sale kitni hui?”</button><button class="suggestion" data-say="What is running low?">“What is running low?”</button></div></div><div class="hero-art" aria-hidden="true"><div class="sun"></div><div class="art-spark s1">✳</div><div class="art-spark s2">✦</div><div class="shop-roof"></div><div class="shop-front"><div class="shop-sign">शर्मा किराना</div><div class="awning"><span></span><span></span><span></span><span></span><span></span></div><div class="store-window"><div class="shelf shelf-one"></div><div class="shelf shelf-two"></div><i></i><i></i><i></i><b></b><b></b></div><div class="store-door"></div></div><div class="plant plant-left">♣</div><div class="plant plant-right">♣</div><div class="ground"></div><div class="speech-bubble">Your shop is doing great! <span>↗</span></div></div></section>
+
+        <section class="quick-section"><div class="section-heading"><div><h3>Quick actions</h3><p>One tap, or just tell me what you need.</p></div><button class="see-all">See all <span>→</span></button></div><div class="quick-grid">
+          <button class="quick-card sale-card" data-action="sale"><span class="quick-icon">↗</span><span class="quick-title">Record a sale</span><span class="quick-desc">Log a customer purchase</span><span class="quick-arrow">↗</span></button>
+          <button class="quick-card stock-card" data-action="stock"><span class="quick-icon">▦</span><span class="quick-title">Update stock</span><span class="quick-desc">Add a delivery or item</span><span class="quick-arrow">↗</span></button>
+          <button class="quick-card credit-card" data-action="credit"><span class="quick-icon">♙</span><span class="quick-title">Customer udhaar</span><span class="quick-desc">Track credit & payments</span><span class="quick-arrow">↗</span></button>
+          <button class="quick-card summary-card" data-action="summary"><span class="quick-icon">◷</span><span class="quick-title">Daily summary</span><span class="quick-desc">Hear how your day went</span><span class="quick-arrow">↗</span></button>
+        </div></section>
+
+        <section class="bottom-grid"><div class="panel sales-panel"><div class="panel-heading"><div><h3>Today’s pulse</h3><p>Your business, in a quick glance.</p></div><button class="more-button" aria-label="More options">···</button></div><div class="metrics"><div class="metric"><span class="metric-label">TOTAL SALES</span><div><strong id="salesTotal">₹8,450</strong><span class="trend">↗ 12%</span></div><small>vs. yesterday</small></div><div class="metric"><span class="metric-label">UDHAAR COLLECTED</span><div><strong id="collectedTotal">₹1,200</strong><span class="trend">↗ 8%</span></div><small>from 4 customers</small></div></div><div class="chart-wrap"><div class="chart-labels"><span>₹4k</span><span>₹3k</span><span>₹2k</span><span>₹1k</span></div><div class="chart"><div class="chart-grid"></div><svg viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="Sales rose through the afternoon"><defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#5d8067" stop-opacity=".18"/><stop offset="1" stop-color="#5d8067" stop-opacity="0"/></linearGradient></defs><path d="M0,96 C35,85 44,89 75,72 S125,78 150,65 S194,72 225,53 S265,60 300,43 S346,58 375,34 S420,45 450,26 S496,42 525,17 S570,30 600,9 L600,120 L0,120 Z" fill="url(#fill)"/><path d="M0,96 C35,85 44,89 75,72 S125,78 150,65 S194,72 225,53 S265,60 300,43 S346,58 375,34 S420,45 450,26 S496,42 525,17 S570,30 600,9" fill="none" stroke="#55755f" stroke-width="3" vector-effect="non-scaling-stroke"/></svg><div class="chart-times"><span>9 AM</span><span>11 AM</span><span>1 PM</span><span>3 PM</span><span>5 PM</span><span>Now</span></div></div></div></div>
+        <div class="panel stock-panel"><div class="panel-heading"><div><h3>Needs your attention <span class="attention-count">2</span></h3><p>A little heads-up from Dost.</p></div><button class="see-all">View stock <span>→</span></button></div><div class="stock-row"><div class="product-icon rice">▤</div><div class="product-info"><strong>Basmati rice</strong><small>Popular item · 5 kg left</small></div><span class="stock-badge low">Running low</span></div><div class="stock-row"><div class="product-icon oil">◉</div><div class="product-info"><strong>Sunflower oil</strong><small>Popular item · 3 bottles left</small></div><span class="stock-badge low">Running low</span></div><button class="restock-button" data-action="stock">+ Add stock update</button></div></section>
+        <footer><span>Made with care for your dukaan <b>♥</b></span><span>Simple. Apna. Helpful.</span></footer>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="modal-close" id="closeModal" aria-label="Close">×</button><div class="modal-mark" id="modalIcon">✦</div><p class="modal-eyebrow">DUKAAN DOST</p><h2 id="modalTitle">Record a sale</h2><p class="modal-help" id="modalHelp">Tell me what happened, or type it below.</p><label for="entryInput" class="sr-only">Describe your update</label><textarea id="entryInput" rows="3" placeholder="e.g. Ravi took two tea packets for ₹40 on udhaar"></textarea><div class="modal-buttons"><button class="secondary-button" id="modalSpeak">🎙 Speak</button><button class="primary-button" id="reviewEntry">Review entry <span>→</span></button></div><div class="review-box" id="reviewBox" hidden><div class="review-check">✓</div><div><strong>Does this look right?</strong><p id="reviewText"></p></div></div><div class="confirm-buttons" id="confirmButtons" hidden><button class="secondary-button" id="editEntry">Edit</button><button class="primary-button" id="confirmEntry">Yes, save it <span>✓</span></button></div><p class="modal-status" id="modalStatus" aria-live="polite"></p></section></div>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>
