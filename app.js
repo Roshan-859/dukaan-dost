@@ -6,8 +6,7 @@ const LANGUAGES = [
 ];
 let language = localStorage.getItem("dukaan-dost-voice-language") || localStorage.getItem("dukaan-dost-language") || "hi-IN";
 let interfaceLanguage = localStorage.getItem("dukaan-dost-interface-language") || "en-IN";
-let recognition = null;
-let listenTarget = "main";
+let recognitionSession = null;
 const savedEntries = JSON.parse(localStorage.getItem("dukaan-dost-entries") || "[]");
 const appConfig = window.DUKAAN_CONFIG || {};
 const hasSupabaseConfig = Boolean(appConfig.supabaseUrl && appConfig.supabaseAnonKey);
@@ -30,7 +29,23 @@ function translate(key) { return window.DUKAAN_UI?.[interfaceLanguage]?.[key] ||
 function applyTranslations() { document.querySelectorAll("[data-i18n]").forEach(node => { node.textContent = translate(node.dataset.i18n); }); }
 function inferAction(text) { const value = text.toLowerCase(); if (/expense|electricity|rent|delivery|kharcha|खर्च|செலவு|ఖర్చు/.test(value)) return "expense"; if (/supplier|wholesale|vendor|suppl[iy]|distributor/.test(value)) return "supplier_payment"; if (/paid|payment|received|collected|jama|भुगतान|पैसे मिले/.test(value)) return "customer_payment"; if (/udhaar|credit|उधार|बाकी/.test(value)) return "credit"; if (/stock|restock|delivery|add .*item|माल|स्टॉक/.test(value)) return "stock"; if (/summary|today.*sale|how much.*sold/.test(value)) return "summary"; return "sale"; }
 const toast = (message) => { const el = $("#toast"); el.textContent = message; el.classList.add("show"); clearTimeout(toast.timer); toast.timer = setTimeout(() => el.classList.remove("show"), 2600); };
-function speak(message) { if (!window.speechSynthesis) return; speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(message); utterance.lang = language; utterance.rate = .94; speechSynthesis.speak(utterance); }
+function speak(message) {
+  if (!window.speechSynthesis || !message) return false;
+  const engine = window.speechSynthesis;
+  engine.cancel();
+  const utterance = new SpeechSynthesisUtterance(message);
+  utterance.lang = language;
+  utterance.rate = .94;
+  const voiceList = engine.getVoices?.() || [];
+  const voice = voiceList.find(item => item.lang?.toLowerCase() === language.toLowerCase())
+    || voiceList.find(item => item.lang?.toLowerCase().startsWith(language.split("-")[0].toLowerCase()));
+  if (voice) utterance.voice = voice;
+  utterance.onerror = event => {
+    if (!["canceled", "interrupted"].includes(event.error)) console.warn("Spoken reply unavailable.", event.error);
+  };
+  try { engine.speak(utterance); return true; }
+  catch (error) { console.warn("Spoken reply unavailable.", error?.message || error); return false; }
+}
 function openModal(action) {
   currentAction = actionInfo[action] ? action : "sale";
   const [title, help, placeholder, icon] = actionInfo[currentAction];
@@ -38,7 +53,7 @@ function openModal(action) {
   reviewedDetails = null; $("#reviewBox").hidden = true; $("#confirmButtons").hidden = true; $("#modalStatus").textContent = ""; $("#reviewEntry").closest(".modal-buttons").hidden = false;
   $("#modalBackdrop").hidden = false; setTimeout(() => $("#entryInput").focus(), 80);
 }
-function closeModal() { $("#modalBackdrop").hidden = true; if (recognition) { recognition.stop(); recognition = null; } }
+function closeModal() { $("#modalBackdrop").hidden = true; stopRecognition({ discard: true }); }
 function parseAmount(text) { const m = text.match(/(?:₹|rs\.?\s?|rupees?\s*)([\d,]+)|([\d,]+)\s*(?:rupees?|rs\.?)/i); return m ? Number((m[1] || m[2]).replaceAll(",", "")) : 0; }
 function extractDetails(text) {
   const quantityMatch = text.match(/\b(\d+(?:\.\d+)?)\s*(kg|g|packets?|bottles?|pieces?|pcs|litres?|liters?)?\b/i);
@@ -87,17 +102,119 @@ async function saveEntry() {
   reviewedDetails = null;
   closeModal(); toast(userSession ? "Saved securely to your shop." : "Saved to this device’s demo shop.");
 }
+function setListeningUi(target, active, message = "") {
+  if (target === "main") {
+    $("#micButton").classList.toggle("listening", active);
+    $("#micButton").setAttribute("aria-pressed", String(active));
+    $("#micLabel").textContent = active ? "I’m listening…" : message ? "Voice input needs attention" : "Tap to talk to Dost";
+    $("#micSub").textContent = active ? "Go ahead, tell me about your shop" : message || `Voice language: ${LANGUAGES.find(([code]) => code === language)?.[1] || "Hindi"} · Type anytime`;
+  } else {
+    $("#modalSpeak").textContent = active ? "● Listening… tap to finish" : "🎙 Speak";
+    if (message) $("#modalStatus").textContent = message;
+  }
+}
+function stopRecognition({ discard = false } = {}) {
+  const session = recognitionSession;
+  if (!session) return;
+  session.discard ||= discard;
+  clearTimeout(session.timeout);
+  try {
+    if (session.discard) session.recognizer.abort();
+    else session.recognizer.stop();
+  } catch { finishRecognition(session); }
+}
+function recognitionErrorMessage(code) {
+  return ({
+    "not-allowed": "Microphone access is blocked. Allow it in your browser settings, or type your update.",
+    "service-not-allowed": "This browser does not allow speech recognition. Type your update instead.",
+    "audio-capture": "I can’t find a working microphone. Check your device or type your update.",
+    "no-speech": "I didn’t hear speech. Tap the microphone and try again, or type your update.",
+    network: "Speech recognition needs an internet connection in this browser. Check your connection or type your update.",
+    aborted: "Voice input stopped. Tap the microphone to try again.",
+  })[code] || "I couldn’t catch that. Tap the microphone to try again, or type your update.";
+}
+function finishRecognition(session, errorMessage = "") {
+  if (recognitionSession !== session) return;
+  clearTimeout(session.timeout);
+  recognitionSession = null;
+  setListeningUi(session.target, false, errorMessage);
+  const words = session.finalText.trim();
+  if (session.discard || errorMessage || !words) {
+    if (!errorMessage && !session.discard) setListeningUi(session.target, false, "I didn’t hear anything. Tap to try again or type your update.");
+    return;
+  }
+  if (session.target === "main") {
+    const action = inferAction(words);
+    if (action === "summary") { showSummary(); return; }
+    openModal(action);
+    $("#entryInput").value = words;
+    $("#modalStatus").textContent = "Voice entry captured. Review it before saving.";
+    void review();
+  } else {
+    $("#entryInput").value = words;
+    $("#modalStatus").textContent = "Voice entry captured. Review it before saving.";
+  }
+}
 function beginListen(target = "main") {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SpeechRecognition) { if (target === "modal") $("#modalStatus").textContent = "Voice input isn’t available in this browser. Type your update instead."; else toast("Voice input isn’t supported here. You can type an update using a quick action."); return; }
-  if (recognition) { recognition.stop(); recognition = null; }
-  listenTarget = target; recognition = new SpeechRecognition(); recognition.lang = language; recognition.interimResults = true; recognition.continuous = false;
-  if (target === "main") { $("#micButton").classList.add("listening"); $("#micLabel").textContent = "I’m listening…"; $("#micSub").textContent = "Go ahead, tell me about your shop"; $("#transcript").textContent = ""; }
-  else { $("#modalSpeak").textContent = "● Listening…"; $("#modalStatus").textContent = "I’m listening. Go ahead."; }
-  recognition.onresult = (event) => { let words = ""; for (let i = event.resultIndex; i < event.results.length; i++) words += event.results[i][0].transcript; if (listenTarget === "main") $("#transcript").textContent = words; else $("#entryInput").value = words; if (event.results[event.results.length - 1].isFinal) { if (listenTarget === "main") { const action = inferAction(words); if (action === "summary") { showSummary(); return; } openModal(action); $("#entryInput").value = words; review(); } else { $("#modalStatus").textContent = "Got it. Review before saving."; $("#modalSpeak").textContent = "🎙 Speak"; } } };
-  recognition.onerror = (event) => { const msg = event.error === "not-allowed" ? "Please allow microphone access, or type your update." : "I didn’t catch that clearly. Please try again or type it."; if (listenTarget === "main") { $("#transcript").textContent = msg; $("#micLabel").textContent = "Didn’t catch that"; } else { $("#modalStatus").textContent = msg; $("#modalSpeak").textContent = "🎙 Speak"; } };
-  recognition.onend = () => { $("#micButton").classList.remove("listening"); if (listenTarget === "main") { $("#micLabel").textContent = "Tap to talk to Dost"; $("#micSub").textContent = "I’m listening in Hindi & English"; } else { $("#modalSpeak").textContent = "🎙 Speak"; } recognition = null; };
-  try { recognition.start(); } catch { toast("Please wait a moment and try again."); }
+  if (!SpeechRecognition) {
+    const message = "Voice input isn’t available in this browser. Type your update instead.";
+    if (target === "modal") $("#modalStatus").textContent = message; else toast(message);
+    return;
+  }
+  if (recognitionSession) {
+    if (recognitionSession.target === target) { stopRecognition(); return; }
+    stopRecognition({ discard: true });
+  }
+  let recognizer;
+  try { recognizer = new SpeechRecognition(); }
+  catch { const message = "Voice input couldn’t start. Check your microphone or type your update."; setListeningUi(target, false, message); return; }
+  const session = { recognizer, target, finalText: "", interimText: "", discard: false, failed: false, timeout: null };
+  recognitionSession = session;
+  recognizer.lang = language;
+  recognizer.interimResults = true;
+  recognizer.continuous = false;
+  recognizer.maxAlternatives = 1;
+  setListeningUi(target, true);
+  if (target === "main") $("#transcript").textContent = "";
+  else $("#modalStatus").textContent = "I’m listening. Speak now; tap the button to finish.";
+  session.timeout = setTimeout(() => {
+    if (recognitionSession !== session) return;
+    session.timedOut = true;
+    try { recognizer.stop(); } catch { finishRecognition(session, "I didn’t hear anything. Tap to try again or type your update."); }
+  }, 20000);
+  recognizer.onresult = (event) => {
+    if (recognitionSession !== session) return;
+    session.finalText = "";
+    session.interimText = "";
+    for (let index = 0; index < event.results.length; index++) {
+      const result = event.results[index];
+      const transcript = result[0]?.transcript || "";
+      if (result.isFinal) session.finalText += `${transcript} `;
+      else session.interimText += `${transcript} `;
+    }
+    const displayed = `${session.finalText}${session.interimText}`.trim();
+    if (target === "main") $("#transcript").textContent = displayed;
+    else if (displayed) $("#entryInput").value = displayed;
+  };
+  recognizer.onerror = (event) => {
+    if (recognitionSession !== session) return;
+    if (session.discard && event.error === "aborted") return;
+    session.failed = true;
+    session.errorMessage = recognitionErrorMessage(event.error);
+    clearTimeout(session.timeout);
+    setListeningUi(target, false, session.errorMessage);
+    try { recognizer.abort(); } catch { finishRecognition(session, session.errorMessage); }
+  };
+  recognizer.onend = () => {
+    const message = session.timedOut && !session.finalText.trim() ? "I didn’t hear anything. Tap to try again or type your update." : "";
+    finishRecognition(session, session.failed ? session.errorMessage : message);
+  };
+  try { recognizer.start(); }
+  catch {
+    clearTimeout(session.timeout);
+    finishRecognition(session, "Voice input couldn’t start. Check microphone access or type your update.");
+  }
 }
 function showSummary() {
   const today = new Date().toDateString();
