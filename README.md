@@ -18,14 +18,13 @@ The voice selector includes all 22 languages in the Constitution of India's Eigh
 
 ## Google sign-in and cloud database
 
-The app uses Supabase Auth for Google OAuth and Supabase Postgres for shop entries. Until configured, **Explore the demo shop** works locally and saves demo entries in this browser only.
+The app is configured to use the Dukaan Dost Supabase project in Mumbai. Signed-in records will use Supabase Postgres; **Explore the demo shop** saves locally in this browser.
 
-1. Create a Supabase project.
+1. The project URL and browser-safe publishable key are already in `config.js`. Never put a service-role key in browser code.
 2. In Supabase, open **Authentication → Providers → Google** and enable Google. Create a Web OAuth client in Google Cloud; enter its client ID and secret in Supabase. Set the Google consent screen to **External** and publish it when you want any Google account to sign in. Google's testing mode can limit access to test users.
 3. In Supabase **URL Configuration**, add your site origin and local development origin (for example, `http://localhost:8000`) to the allowed redirect URLs.
 4. Run `supabase-schema.sql` in the Supabase SQL Editor. It creates the entries table and row-level security policies so signed-in users can only read and change their own records.
-5. Put your Supabase project URL and **anon/publishable key** in `config.js`. Never put a service-role key in browser code.
-6. Reload the app and choose **Continue with Google**.
+5. Reload the app and choose **Continue with Google** after completing the Google provider and database setup.
 
 Supabase's Google setup requires a Google OAuth web client ID and secret configured in the provider settings; the secret belongs in Supabase, never in this repository. See [Supabase Google sign-in setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google).
 
